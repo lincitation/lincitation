@@ -1,0 +1,52 @@
+[package]
+name = "lincitation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.91.1"
+
+[dependencies]
+anyhow = "1.0.104"
+async-openai = { version = "0.40.3", default-features = false, features = ["chat-completion", "rustls"] }
+clap = { version = "4.6.7", features = ["derive"] }
+env_logger = "0.11.11"
+jsonrepair-rs = "0.2.7"
+log = "0.4.35"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1", default-features = false, features = ["fs", "io-std", "macros", "rt-multi-thread", "sync"] }
+tower-lsp = "0.20.0"
+
+[dev-dependencies]
+wiremock = "0.6"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+dbg_macro = "deny"
+error_impl_error = "deny"
+expect_used = "deny"
+infinite_loop = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+rc_mutex = "deny"
+rest_pat_in_fully_bound_structs = "deny"
+self_named_module_files = "deny"
+str_to_string = "deny"
+tests_outside_test_module = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+literal_string_with_formatting_args = "allow"
+match_bool = "allow"
+single_match_else = "allow"
+missing_docs_in_private_items = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+too_many_lines = "allow"
