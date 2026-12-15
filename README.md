@@ -1,8 +1,21 @@
-# lincitation
+<div align="center">
+<p align="center">
+  <a href="https://github.com/lincitation/lincitation/">
+    <img width="200" height="200" alt="lincitation-logo" src="https://github.com/user-attachments/assets/682126cd-b03b-4ce4-81d7-fbc2e806e087" />
+  </a>
+</p>
 
-<img width="1080" height="608" alt="lincitation-demo-compressed" src="https://github.com/user-attachments/assets/f43ab25e-bba8-4db4-a47d-b467662db9ab" />
+Lincitation
+============
+</div>
 
-Simple and opinionated LSP-compliant language server which compiles diagnostics from natural language prompts using an inference server. It is built on [tower-lsp](https://github.com/ebkalderon/tower-lsp) and communicates with client through STDIO.
+Simple LSP-compliant language server which compiles diagnostics from natural language using an inference server. It is built on [tower-lsp](https://github.com/ebkalderon/tower-lsp) and communicates with client through STDIO.
+
+<img width="635" height="357" alt="lincitation-demo-compressed" src="https://github.com/user-attachments/assets/f43ab25e-bba8-4db4-a47d-b467662db9ab" />
+
+<br />
+
+<em>Video 1: Lincitation language server running under Neovim editor. Using Claude API with haiku 4.5 model</em>
 
 ## Installation
 
@@ -50,7 +63,7 @@ Lincitation requests an OpenAI compatabile server, you can specify that through 
 
 Lincitation needs [custom hooks](https://github.com/lincitation/lincitation#editor-lifecycle) to work, editors need to implement these custom calls to work with the server. Current supported editors are:
 
-- NeoVim: [lincitation-nvim](https://github.com/lincitation/lincitation-nvim)
+- Neovim: [lincitation-nvim](https://github.com/lincitation/lincitation-nvim)
 
 ### API key
 
