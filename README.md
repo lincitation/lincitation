@@ -1,5 +1,7 @@
 # lincitation
 
+<img width="1080" height="608" alt="lincitation-demo-compressed" src="https://github.com/user-attachments/assets/f43ab25e-bba8-4db4-a47d-b467662db9ab" />
+
 Simple and opinionated LSP-compliant language server which compiles diagnostics from natural language prompts using an inference server. It is built on [tower-lsp](https://github.com/ebkalderon/tower-lsp) and communicates with client through STDIO.
 
 ## Installation
@@ -16,7 +18,7 @@ cargo install lincitation
 Build from source repository:
 
 ```bash
-git clone https://github.com/zaryo/lincitation.git
+git clone https://github.com/lincitation/lincitation.git
 cd lincitation
 cargo build --release
 ```
@@ -27,11 +29,14 @@ cargo build --release
 export OPENAI_API_KEY=<key>
 
 lincitation --inference-server-address 127.0.0.1:8080 \
-	--model </path/to/your/model> \
-	--temperature 0
+	--model <model-name> \
+	--temperature 0.8
 ```
 
-The editor starts the process and exchanges LSP messages through its standard input and output.
+Lincitation requests an OpenAI compatabile server, you can specify that through `--inference-server-address`. The editor starts the process and exchanges LSP messages through its standard input and output.
+
+> [!NOTE]
+> `temperature` is set to 0.8 in the example so most models will have reasonable decoding settings. Consider a lower value for bigger models so diagnostic feedback messages are deterministic. Consider using higher values for smaller models to avoid [potential inifinite loops](https://arxiv.org/html/2512.12895v1) caused by greedy decoding.
 
 ## Command-line arguments
 
@@ -40,6 +45,12 @@ The editor starts the process and exchanges LSP messages through its standard in
 | `-i`, `--inference-server-address` | Address of the OpenAI-compatible inference server. Accepts `host:port` (assumes `http`) or an `http`/`https` URL. A bare origin gets the `/v1`. |
 | `-m`, `--model` | Model name sent in each chat completion request. |
 | `-t`, `--temperature` | Sampling temperature sent in each chat completion request. |
+
+## Using with editors
+
+Lincitation needs [custom hooks](https://github.com/lincitation/lincitation#editor-lifecycle) to work, editors need to implement these custom calls to work with the server. Current supported editors are:
+
+- NeoVim: [lincitation-nvim](https://github.com/lincitation/lincitation-nvim)
 
 ### API key
 
