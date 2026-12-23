@@ -309,7 +309,7 @@ mod tests {
     async fn converts_inference_char_ids_into_document_ranges() -> Result<()> {
         let inference_server = start_inference_server(build_chat_completion_response(
             &build_completion_choice(
-                r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "message": "Missing semicolon. Fix: add ;", "severity": 1}]}"#,
+                r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "feedback": "Missing semicolon.", "fix": "Add ;", "severity": 1}]}"#,
             ),
         ))
         .await;
@@ -318,7 +318,7 @@ mod tests {
         let expected_diagnostics = vec![Diagnostic {
             range: Range::new(Position::new(0, 0), Position::new(0, 20)),
             severity: Some(DiagnosticSeverity::ERROR),
-            message: "Missing semicolon. Fix: add ;".to_owned(),
+            message: "Missing semicolon.\nFix: Add ;".to_owned(),
             ..Diagnostic::default()
         }];
 

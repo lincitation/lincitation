@@ -1,12 +1,13 @@
 use anyhow::Result;
 use anyhow::anyhow;
 use jsonrepair_rs::jsonrepair;
-use serde_json::Value;
 use tower_lsp::lsp_types::Diagnostic;
 use tower_lsp::lsp_types::Position;
 use tower_lsp::lsp_types::Range;
 
+use crate::server::inference_diagnostic::InferenceDiagnostic;
 use crate::server::inference_diagnostics_response::InferenceDiagnosticsResponse;
+use crate::server::inference_word_range::InferenceWordRange;
 
 fn advance_position(current_position: Position, document_char: char) -> Result<Position> {
     match document_char {
@@ -18,12 +19,6 @@ fn advance_position(current_position: Position, document_char: char) -> Result<P
                 .saturating_add(u32::try_from(document_char.len_utf16())?),
         )),
     }
-}
-
-fn parse_word_id(word_id_value: &Value) -> Result<u64> {
-    word_id_value
-        .as_u64()
-        .ok_or_else(|| anyhow!("Word ID must be a positive integer, got: {word_id_value}"))
 }
 
 pub struct IndexedDocument {
@@ -66,27 +61,14 @@ impl IndexedDocument {
         diagnostics_completion_content: &str,
     ) -> Result<Vec<Diagnostic>> {
         let repaired_diagnostics_completion_content = jsonrepair(diagnostics_completion_content)?;
-        let mut inference_response: Value =
-            serde_json::from_str(&repaired_diagnostics_completion_content)?;
-        let Some(inference_diagnostics) = inference_response
-            .get_mut("diagnostics")
-            .and_then(Value::as_array_mut)
-        else {
-            return Err(anyhow!(
-                "Inference server response has no diagnostics array"
-            ));
-        };
-
-        inference_diagnostics
-            .iter_mut()
-            .try_for_each(|inference_diagnostic| {
-                self.resolve_diagnostic_word_ids(inference_diagnostic)
-            })?;
-
         let inference_diagnostics_response: InferenceDiagnosticsResponse =
-            serde_json::from_value(inference_response)?;
+            serde_json::from_str(&repaired_diagnostics_completion_content)?;
 
-        Ok(inference_diagnostics_response.diagnostics)
+        inference_diagnostics_response
+            .diagnostics
+            .iter()
+            .map(|inference_diagnostic| self.resolve_inference_diagnostic(inference_diagnostic))
+            .collect()
     }
 
     fn find_word_range(&self, word_id: u64) -> Result<Range> {
@@ -106,26 +88,31 @@ impl IndexedDocument {
         self.indexed_content.push(']');
     }
 
-    fn resolve_diagnostic_word_ids(&self, inference_diagnostic: &mut Value) -> Result<()> {
-        let Some(diagnostic_range) = inference_diagnostic.get_mut("range") else {
-            return Err(anyhow!("Inference diagnostic has no range"));
-        };
-        let start_word_id = parse_word_id(&diagnostic_range["start"])?;
-        let end_word_id = parse_word_id(&diagnostic_range["end"])?;
-        let first_word_range = self.find_word_range(start_word_id.min(end_word_id))?;
-        let last_word_range = self.find_word_range(start_word_id.max(end_word_id))?;
+    fn resolve_inference_diagnostic(
+        &self,
+        inference_diagnostic: &InferenceDiagnostic,
+    ) -> Result<Diagnostic> {
+        Ok(Diagnostic {
+            range: self.resolve_word_range(&inference_diagnostic.range)?,
+            severity: Some(inference_diagnostic.severity),
+            message: inference_diagnostic.message(),
+            ..Diagnostic::default()
+        })
+    }
 
-        *diagnostic_range =
-            serde_json::to_value(Range::new(first_word_range.start, last_word_range.end))?;
+    fn resolve_word_range(&self, inference_word_range: &InferenceWordRange) -> Result<Range> {
+        let first_word_id = inference_word_range.start.min(inference_word_range.end);
+        let last_word_id = inference_word_range.start.max(inference_word_range.end);
+        let first_word_range = self.find_word_range(first_word_id)?;
+        let last_word_range = self.find_word_range(last_word_id)?;
 
-        Ok(())
+        Ok(Range::new(first_word_range.start, last_word_range.end))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use serde_json::json;
     use tower_lsp::lsp_types::DiagnosticSeverity;
 
     use super::*;
@@ -195,21 +182,29 @@ mod tests {
     }
 
     #[test]
-    fn rejects_parsing_negative_char_id() {
-        let char_id = json!(-1);
+    fn rejects_parsing_negative_word_id() -> Result<()> {
+        let indexed_document = IndexedDocument::new("one")?;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": -1, "end": 1}, "feedback": "Typo.", "fix": "Correct it.", "severity": 2}]}"#;
 
-        let parse_result = parse_word_id(&char_id);
+        let parse_result =
+            indexed_document.parse_diagnostics_completion_content(completion_content);
 
         assert!(parse_result.is_err());
+
+        Ok(())
     }
 
     #[test]
-    fn rejects_parsing_non_integer_char_id() {
-        let char_id = json!("3");
+    fn rejects_parsing_non_integer_word_id() -> Result<()> {
+        let indexed_document = IndexedDocument::new("one")?;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": "1", "end": 1}, "feedback": "Typo.", "fix": "Correct it.", "severity": 2}]}"#;
 
-        let parse_result = parse_word_id(&char_id);
+        let parse_result =
+            indexed_document.parse_diagnostics_completion_content(completion_content);
 
         assert!(parse_result.is_err());
+
+        Ok(())
     }
 
     #[test]
@@ -247,14 +242,12 @@ mod tests {
     }
 
     #[test]
-    fn resolves_char_ids_into_range_from_first_to_last_char_sequence() -> Result<()> {
+    fn resolves_word_ids_into_range_from_first_to_last_word() -> Result<()> {
         let indexed_document = IndexedDocument::new("one two\nthree four")?;
-        let mut inference_diagnostic = json!({ "range": { "start": 2, "end": 3 } });
-        let expected_range = serde_json::to_value(build_range((0, 4), (1, 5)))?;
+        let inference_word_range = InferenceWordRange { start: 2, end: 3 };
+        let expected_range = build_range((0, 4), (1, 5));
 
-        indexed_document.resolve_diagnostic_word_ids(&mut inference_diagnostic)?;
-
-        let range = inference_diagnostic["range"].clone();
+        let range = indexed_document.resolve_word_range(&inference_word_range)?;
 
         assert_eq!(range, expected_range);
 
@@ -262,14 +255,12 @@ mod tests {
     }
 
     #[test]
-    fn resolves_reversed_char_ids_in_document_order() -> Result<()> {
+    fn resolves_reversed_word_ids_in_document_order() -> Result<()> {
         let indexed_document = IndexedDocument::new("one two three")?;
-        let mut inference_diagnostic = json!({ "range": { "start": 3, "end": 1 } });
-        let expected_range = serde_json::to_value(build_range((0, 0), (0, 13)))?;
+        let inference_word_range = InferenceWordRange { start: 3, end: 1 };
+        let expected_range = build_range((0, 0), (0, 13));
 
-        indexed_document.resolve_diagnostic_word_ids(&mut inference_diagnostic)?;
-
-        let range = inference_diagnostic["range"].clone();
+        let range = indexed_document.resolve_word_range(&inference_word_range)?;
 
         assert_eq!(range, expected_range);
 
@@ -279,12 +270,26 @@ mod tests {
     #[test]
     fn rejects_parsing_diagnostic_without_range() -> Result<()> {
         let indexed_document = IndexedDocument::new("one")?;
-        let mut inference_diagnostic = json!({ "message": "Typo." });
+        let completion_content =
+            r#"{"diagnostics": [{"feedback": "Typo.", "fix": "Correct it.", "severity": 2}]}"#;
 
-        let resolve_result =
-            indexed_document.resolve_diagnostic_word_ids(&mut inference_diagnostic);
+        let parse_result =
+            indexed_document.parse_diagnostics_completion_content(completion_content);
 
-        assert!(resolve_result.is_err());
+        assert!(parse_result.is_err());
+
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_parsing_diagnostic_without_fix() -> Result<()> {
+        let indexed_document = IndexedDocument::new("one")?;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "feedback": "Typo.", "severity": 2}]}"#;
+
+        let parse_result =
+            indexed_document.parse_diagnostics_completion_content(completion_content);
+
+        assert!(parse_result.is_err());
 
         Ok(())
     }
@@ -292,11 +297,11 @@ mod tests {
     #[test]
     fn parses_completion_into_lsp_diagnostics() -> Result<()> {
         let indexed_document = IndexedDocument::new("counter.count(index)")?;
-        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "message": "Missing semicolon. Fix: add ;", "severity": 1}]}"#;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "feedback": "Missing semicolon.", "fix": "Add ;", "severity": 1}]}"#;
         let expected_diagnostics = vec![Diagnostic {
             range: build_range((0, 0), (0, 20)),
             severity: Some(DiagnosticSeverity::ERROR),
-            message: "Missing semicolon. Fix: add ;".to_owned(),
+            message: "Missing semicolon.\nFix: Add ;".to_owned(),
             ..Diagnostic::default()
         }];
 
@@ -311,11 +316,11 @@ mod tests {
     #[test]
     fn repairs_truncated_completion_before_parsing() -> Result<()> {
         let indexed_document = IndexedDocument::new("one two")?;
-        let completion_content = r#"{"diagnostics": [{"range": {"start": 2, "end": 2}, "message": "Typo.", "severity": 2},"#;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": 2, "end": 2}, "feedback": "Typo.", "fix": "Correct it.", "severity": 2},"#;
         let expected_diagnostics = vec![Diagnostic {
             range: build_range((0, 4), (0, 7)),
             severity: Some(DiagnosticSeverity::WARNING),
-            message: "Typo.".to_owned(),
+            message: "Typo.\nFix: Correct it.".to_owned(),
             ..Diagnostic::default()
         }];
 
@@ -343,7 +348,7 @@ mod tests {
     #[test]
     fn rejects_parsing_with_unknown_char_id() -> Result<()> {
         let indexed_document = IndexedDocument::new("one")?;
-        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 2}, "message": "Typo.", "severity": 2}]}"#;
+        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 2}, "feedback": "Typo.", "fix": "Correct it.", "severity": 2}]}"#;
 
         let parse_result =
             indexed_document.parse_diagnostics_completion_content(completion_content);

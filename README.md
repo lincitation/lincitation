@@ -147,6 +147,6 @@ Before any prompt is set, `textDocument/diagnostic` returns an empty report. Req
 
 On a `textDocument/diagnostic` request, the server indexes the document words, appending an ID to each word in the format `word[id]`, numbered from 1, and records each word's line and column.
 
-It sends the indexed document, the system prompt and the user prompt to the OpenAI-compatible server through the chat completions API. Structured output with a strict JSON schema defines every diagnostic field in LSP format (message, severity and range) except the line and column: the range holds the IDs of the first and last words of the error.
+It sends the indexed document, the system prompt and the user prompt to the OpenAI-compatible server through the chat completions API. Structured output with a strict JSON schema defines every diagnostic field in LSP format (feedback, fix, severity and range) except the line and column: the range holds the IDs of the first and last words of the error. Feedback and fix are separate fields, which Lincitation joins into the diagnostic message.
 
 The server converts those IDs into line and column ranges and returns the diagnostics to the editor.

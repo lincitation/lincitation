@@ -1,7 +1,8 @@
 use serde::Deserialize;
-use tower_lsp::lsp_types::Diagnostic;
+
+use crate::server::inference_diagnostic::InferenceDiagnostic;
 
 #[derive(Deserialize)]
 pub struct InferenceDiagnosticsResponse {
-    pub diagnostics: Vec<Diagnostic>,
+    pub diagnostics: Vec<InferenceDiagnostic>,
 }
