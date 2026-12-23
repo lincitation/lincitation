@@ -15,10 +15,11 @@ pub const DIAGNOSTICS_STRUCTURED_OUTPUT_FORMAT: &str = r#"{
                         "required": ["start", "end"],
                         "additionalProperties": false
                     },
-                    "message": { "type": "string" },
+                    "feedback": { "type": "string" },
+                    "fix": { "type": "string" },
                     "severity": { "type": "integer", "enum": [1, 2, 3, 4] }
                 },
-                "required": ["range", "message", "severity"],
+                "required": ["range", "feedback", "fix", "severity"],
                 "additionalProperties": false
             }
         }
