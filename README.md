@@ -94,7 +94,7 @@ The user prompt, sent by the editor through `experimental/didChangePrompt`, is a
 | `initialize` | request | Returns the server capabilities. |
 | `shutdown` | request | Shuts the server down. |
 | `textDocument/didOpen` | notification | Stores the document content. |
-| `textDocument/didChange` | notification | Replaces the document content with the last full change and requests `workspace/diagnostic/refresh`. |
+| `textDocument/didChange` | notification | Replaces the document content with the last full change. |
 | `textDocument/didClose` | notification | Forgets the document. |
 | `textDocument/diagnostic` | request | Returns a full diagnostic report for the document. |
 
@@ -119,7 +119,7 @@ The server does not support `textDocument/publishDiagnostics`. It works only wit
 Besides the required lifecycle requests, the editor must:
 
 1. Set a hook which sends `experimental/didChangePrompt` with the prompt typed by the user.
-2. Send `textDocument/diagnostic` when it receives `workspace/diagnostic/refresh`, which the server requests after `textDocument/didChange` and `experimental/didChangePrompt`.
+2. Send `textDocument/diagnostic` after changing the document, and when it receives `workspace/diagnostic/refresh`, which the server requests after `experimental/didChangePrompt`.
 3. Before changing the prompt and pulling diagnostics again, cancel the pending `textDocument/diagnostic` request with `$/cancelRequest` and that request's `id`:
 
 ```json
