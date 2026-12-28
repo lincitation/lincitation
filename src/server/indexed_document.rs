@@ -113,6 +113,7 @@ impl IndexedDocument {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
+    use serde_json::json;
     use tower_lsp::lsp_types::DiagnosticSeverity;
 
     use super::*;
@@ -297,16 +298,26 @@ mod tests {
     #[test]
     fn parses_completion_into_lsp_diagnostics() -> Result<()> {
         let indexed_document = IndexedDocument::new("counter.count(index)")?;
-        let completion_content = r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "feedback": "Missing semicolon.", "fix": "Add ;", "severity": 1}]}"#;
+        let diagnostic_feedback = "Missing semicolon.";
+        let diagnostic_fix = "Add ;";
+        let completion_content = json!({
+            "diagnostics": [{
+                "range": { "start": 1, "end": 1 },
+                "feedback": diagnostic_feedback,
+                "fix": diagnostic_fix,
+                "severity": 1,
+            }],
+        })
+        .to_string();
         let expected_diagnostics = vec![Diagnostic {
             range: build_range((0, 0), (0, 20)),
             severity: Some(DiagnosticSeverity::ERROR),
-            message: "Missing semicolon.\nFix: Add ;".to_owned(),
+            message: format!("{diagnostic_feedback}\nFix: {diagnostic_fix}"),
             ..Diagnostic::default()
         }];
 
         let diagnostics =
-            indexed_document.parse_diagnostics_completion_content(completion_content)?;
+            indexed_document.parse_diagnostics_completion_content(&completion_content)?;
 
         assert_eq!(diagnostics, expected_diagnostics);
 
@@ -316,16 +327,24 @@ mod tests {
     #[test]
     fn repairs_truncated_completion_before_parsing() -> Result<()> {
         let indexed_document = IndexedDocument::new("one two")?;
-        let completion_content = r#"{"diagnostics": [{"range": {"start": 2, "end": 2}, "feedback": "Typo.", "fix": "Correct it.", "severity": 2},"#;
+        let diagnostic_feedback = "Typo.";
+        let diagnostic_fix = "Correct it.";
+        let inference_diagnostic = json!({
+            "range": { "start": 2, "end": 2 },
+            "feedback": diagnostic_feedback,
+            "fix": diagnostic_fix,
+            "severity": 2,
+        });
+        let completion_content = format!(r#"{{"diagnostics": [{inference_diagnostic},"#);
         let expected_diagnostics = vec![Diagnostic {
             range: build_range((0, 4), (0, 7)),
             severity: Some(DiagnosticSeverity::WARNING),
-            message: "Typo.\nFix: Correct it.".to_owned(),
+            message: format!("{diagnostic_feedback}\nFix: {diagnostic_fix}"),
             ..Diagnostic::default()
         }];
 
         let diagnostics =
-            indexed_document.parse_diagnostics_completion_content(completion_content)?;
+            indexed_document.parse_diagnostics_completion_content(&completion_content)?;
 
         assert_eq!(diagnostics, expected_diagnostics);
 

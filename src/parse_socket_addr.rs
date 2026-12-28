@@ -56,7 +56,7 @@ mod tests {
     fn keeps_https_scheme() -> Result<()> {
         let expected_api_base = "https://api.openai.com/v1";
 
-        let resolved_socket_addr = parse_socket_addr("https://api.openai.com/v1")?;
+        let resolved_socket_addr = parse_socket_addr(expected_api_base)?;
 
         assert_eq!(resolved_socket_addr.api_base, expected_api_base);
 
@@ -67,7 +67,7 @@ mod tests {
     fn keeps_custom_api_path() -> Result<()> {
         let expected_api_base = "http://localhost:8080/openai";
 
-        let resolved_socket_addr = parse_socket_addr("http://localhost:8080/openai")?;
+        let resolved_socket_addr = parse_socket_addr(expected_api_base)?;
 
         assert_eq!(resolved_socket_addr.api_base, expected_api_base);
 

@@ -11,3 +11,4 @@ pub mod lincitation_service_fixture;
 pub mod lincitation_service_params;
 pub mod load_diagnostics_system_prompt;
 pub mod methods;
+pub mod refresh_diagnostics;
