@@ -214,20 +214,6 @@ mod tests {
 
             self.receive_message().await
         }
-
-        async fn change_document(&mut self, document_content: &str) -> Result<Value> {
-            self.send_message(&json!({
-                "jsonrpc": "2.0",
-                "method": "textDocument/didChange",
-                "params": {
-                    "textDocument": { "uri": FIXTURE_DOCUMENT_URI, "version": 2 },
-                    "contentChanges": [{ "text": document_content }],
-                },
-            }))
-            .await?;
-
-            self.receive_message().await
-        }
     }
 
     fn connect_lsp_client(api_base: &str) -> LspClientConnection {
@@ -293,23 +279,6 @@ mod tests {
 
         let refresh_request = lsp_client_connection
             .change_prompt(DIAGNOSTICS_USER_PROMPT)
-            .await?;
-        let refresh_method = refresh_request["method"].clone();
-
-        assert_eq!(refresh_method, expected_method);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn requests_diagnostics_refresh_after_document_change() -> Result<()> {
-        let mut lsp_client_connection = connect_lsp_client(UNREACHABLE_API_BASE);
-        let expected_method = json!("workspace/diagnostic/refresh");
-
-        lsp_client_connection.initialize().await?;
-
-        let refresh_request = lsp_client_connection
-            .change_document("counter.count(index);")
             .await?;
         let refresh_method = refresh_request["method"].clone();
 

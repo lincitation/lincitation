@@ -13,8 +13,6 @@ impl LincitationService {
             did_change_params.text_document.uri,
             full_document_change.text,
         );
-
-        self.refresh_diagnostics().await;
     }
 }
 
