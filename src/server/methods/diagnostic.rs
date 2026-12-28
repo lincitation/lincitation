@@ -307,10 +307,19 @@ mod tests {
 
     #[tokio::test]
     async fn converts_inference_char_ids_into_document_ranges() -> Result<()> {
+        let diagnostic_feedback = "Missing semicolon.";
+        let diagnostic_fix = "Add ;";
+        let completion_content = json!({
+            "diagnostics": [{
+                "range": { "start": 1, "end": 1 },
+                "feedback": diagnostic_feedback,
+                "fix": diagnostic_fix,
+                "severity": 1,
+            }],
+        })
+        .to_string();
         let inference_server = start_inference_server(build_chat_completion_response(
-            &build_completion_choice(
-                r#"{"diagnostics": [{"range": {"start": 1, "end": 1}, "feedback": "Missing semicolon.", "fix": "Add ;", "severity": 1}]}"#,
-            ),
+            &build_completion_choice(&completion_content),
         ))
         .await;
         let lincitation_service_fixture =
@@ -318,7 +327,7 @@ mod tests {
         let expected_diagnostics = vec![Diagnostic {
             range: Range::new(Position::new(0, 0), Position::new(0, 20)),
             severity: Some(DiagnosticSeverity::ERROR),
-            message: "Missing semicolon.\nFix: Add ;".to_owned(),
+            message: format!("{diagnostic_feedback}\nFix: {diagnostic_fix}"),
             ..Diagnostic::default()
         }];
 

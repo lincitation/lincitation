@@ -13,6 +13,8 @@ impl LincitationService {
             did_change_params.text_document.uri,
             full_document_change.text,
         );
+
+        self.refresh_diagnostics().await;
     }
 }
 
@@ -50,7 +52,8 @@ mod tests {
         let lincitation_service_fixture = LincitationServiceFixture::new(UNREACHABLE_API_BASE);
         let lincitation_service = lincitation_service_fixture.lincitation_service();
         let document_uri = LincitationServiceFixture::document_uri()?;
-        let expected_document_content = Some("package final".to_owned());
+        let last_document_content = "package final";
+        let expected_document_content = Some(last_document_content.to_owned());
 
         lincitation_service
             .open_document(document_uri.clone(), "package main")
@@ -58,7 +61,7 @@ mod tests {
         lincitation_service
             .did_change(build_did_change_params(
                 document_uri.clone(),
-                &["package draft", "package final"],
+                &["package draft", last_document_content],
             ))
             .await;
 
@@ -74,10 +77,11 @@ mod tests {
         let lincitation_service_fixture = LincitationServiceFixture::new(UNREACHABLE_API_BASE);
         let lincitation_service = lincitation_service_fixture.lincitation_service();
         let document_uri = LincitationServiceFixture::document_uri()?;
-        let expected_document_content = Some("package main".to_owned());
+        let opened_document_content = "package main";
+        let expected_document_content = Some(opened_document_content.to_owned());
 
         lincitation_service
-            .open_document(document_uri.clone(), "package main")
+            .open_document(document_uri.clone(), opened_document_content)
             .await;
         lincitation_service
             .did_change(build_did_change_params(document_uri.clone(), &[]))
